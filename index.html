@@ -13,6 +13,22 @@ body.fs #app{max-width:100%;padding:8px}
 #view{position:relative;width:100%}
 #view canvas{display:block;width:100%!important;border-radius:10px}
 body.fs #view canvas{border-radius:0}
+body.land #app{max-width:100%;padding:4px 8px}
+body.land #view canvas{border-radius:6px}
+@media(orientation:portrait){
+  body.land-rot #app{
+    position:fixed;
+    top:0;left:100vw;
+    width:100vh;height:100vw;
+    max-width:none;
+    transform:rotate(90deg);
+    transform-origin:top left;
+    overflow:auto;
+    background:var(--bg);
+    z-index:20;
+    padding:6px 10px;
+  }
+}
 h1{font-size:clamp(30px,9vw,60px);color:var(--a);margin:12px 0;line-height:1}
 button,input{font:inherit;border-radius:8px;border:1px solid var(--line);padding:8px 12px;background:var(--card);color:var(--ink)}
 button{cursor:pointer}button.p{background:var(--g);color:#fff;border:0;font-weight:700}button.s{border:3px solid var(--a)}button:disabled{opacity:.4}
@@ -59,9 +75,9 @@ const WALL_PAL=[['Krem','#f1e6cf','#e6d9bd'],['Beyaz','#f6f6f6','#e5e5e5'],['Min
 const FLOOR_PAL=[['Bej','#e9e3d6','#cfc6b4'],['Gri','#e2e4e6','#c4c8cc'],['Ahşap','#d4b48f','#ba966d'],['Yeşil','#d7e6dc','#b8d1c1'],['Lacivert','#c9d4e4','#aebcd1']];
 const unit=t=>({t,s:Array.from({length:t=='raf'?16:(t=='manav'?(S.manavRows||2)*4:(S.kasapRows||2)*4)},()=>({p:-1,n:0}))});
 let S={money:165000,day:1,name:'',ch:{g:'',skin:0,hair:0,hc:0,beard:0,glass:0},stock:P.map(()=>0),price:P.map(()=>0),units:[unit('raf'),unit('raf')],area:0,staff:0,decor:0,wall:0,floor:0,manavRows:2,kasapRows:2};
-let min=480,open=false,sel=-1,cu=null,wait=8,timer=null,truck=null,off=[],cart={},sup=0,given=[],ready=false,staffTick=0,isFS=false,cheatBuf='',toastMsg='';
+let min=480,open=false,sel=-1,cu=null,cuQueue=[],wait=8,timer=null,truck=null,off=[],cart={},sup=0,given=[],ready=false,staffTick=0,isFS=false,isLand=false,cheatBuf='',toastMsg='',dayRev=0,dayCost=0;
 const app=h=>$('#app').innerHTML=h,modal=h=>{$('#mc').innerHTML=h;$('#m').style.display='block'},shut=()=>$('#m').style.display='none';
-function save(){try{localStorage.setItem('market1',JSON.stringify(S))}catch(e){}}
+function save(){try{localStorage.setItem('market1',JSON.stringify(S));localStorage.setItem('market1_meta',JSON.stringify({min,open,dayRev,dayCost,wait}))}catch(e){}}
 function padArr(a){const out=Array.isArray(a)?a.slice():[];while(out.length<P.length)out.push(0);return out}
 function toggleFS(){
   isFS=!isFS;
@@ -81,6 +97,47 @@ document.addEventListener('fullscreenchange',()=>{
   const active=!!document.fullscreenElement;
   if(active!==isFS){isFS=active;document.body.classList.toggle('fs',isFS);if(window.resizeGame)window.resizeGame();const btn=$('#fsBtn');if(btn)btn.textContent=isFS?'🗗 Küçült':'⛶ Tam Ekran';}
 });
+function toggleLandscape(){
+  isLand=!isLand;
+  document.body.classList.toggle('land',isLand);
+  if(isLand){
+    const el=document.documentElement;
+    if(el.requestFullscreen)el.requestFullscreen().catch(()=>{});
+    else if(el.webkitRequestFullscreen)el.webkitRequestFullscreen();
+    if(screen.orientation&&screen.orientation.lock){
+      screen.orientation.lock('landscape').then(()=>{
+        document.body.classList.remove('land-rot');
+        if(window.resizeGame)window.resizeGame();
+      }).catch(()=>{
+        document.body.classList.add('land-rot');
+        if(window.resizeGame)window.resizeGame();
+      });
+    }else{
+      document.body.classList.add('land-rot');
+    }
+  }else{
+    document.body.classList.remove('land-rot');
+    if(screen.orientation&&screen.orientation.unlock){
+      try{screen.orientation.unlock();}catch(e){}
+    }
+    if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
+    else if(document.webkitFullscreenElement&&document.webkitExitFullscreen)document.webkitExitFullscreen();
+  }
+  if(!isLand){
+    isFS=false;
+    document.body.classList.remove('fs');
+    const fsBtn=$('#fsBtn');
+    if(fsBtn)fsBtn.textContent='⛶ Tam Ekran';
+  }
+  const btn=$('#landBtn');
+  if(btn)btn.textContent=isLand?'📱 Dikey Mod':'🔄 Yatay Mod';
+  if(window.resizeGame){
+    window.resizeGame();
+    setTimeout(window.resizeGame,120);
+    setTimeout(window.resizeGame,350);
+    setTimeout(window.resizeGame,650);
+  }
+}
 function intro(){let old=null;try{old=JSON.parse(localStorage.getItem('market1'))}catch(e){}
 app(`<div class="c"><div style="font-size:80px">🛒</div><h1>Süpermarket Simülasyonu</h1><p>Rafını kur, fiyatını belirle, mahallenin marketi ol.</p><div class="row"><button class="p" onclick="gender()">Yeni oyun</button>${old?'<button id="cont">Devam et</button>':''}</div></div>`);
 if(old)$('#cont').onclick=()=>{
@@ -99,6 +156,7 @@ if(old)$('#cont').onclick=()=>{
   });
   if(S.area>=1&&!S.units.some(u=>u.t=='manav'))S.units.push(unit('manav'));
   if(S.area>=2&&!S.units.some(u=>u.t=='kasap'))S.units.push(unit('kasap'));
+  try{const meta=JSON.parse(localStorage.getItem('market1_meta')||'null');if(meta){if(typeof meta.min==='number')min=Math.max(480,Math.min(1260,meta.min));open=!!meta.open;dayRev=meta.dayRev||0;dayCost=meta.dayCost||0;if(typeof meta.wait==='number')wait=meta.wait;}}catch(e){}
   store();
 }}
 function gender(){app(`<div class="c"><h2>Karakterini seç</h2><div class="row"><button onclick="S.ch.g='e';look()">${av('e')}<br>Erkek</button><button onclick="S.ch.g='k';look()">${av('k')}<br>Kadın</button></div></div>`)}
@@ -117,11 +175,11 @@ function front(){app(`<div class="c"><div class="shop"><div class="sign">${esc(S
 setTimeout(()=>{if($('#go'))$('#go').innerHTML='<button class="p" onclick="store()">Başla</button>'},2500)}
 function hud(){return `<div class="hud"><span>🕗 ${S.day}. gün, ${String(min/60|0).padStart(2,0)}:${String(min%60).padStart(2,0)}</span><span>${S.staff?'👷 Personel: '+S.staff+' | ':''}Kasa: ${tl(S.money)}</span></div>`}
 function store(){if(!timer)timer=setInterval(tick,400);const boxes=S.stock.reduce((a,b)=>a+b,0);
-app(`<div id="hud">${hud()}</div><div class="row"><b>${esc(S.name)}</b>${!open&&min<1260?'<button class="p" onclick="marketiAc()">Marketi aç</button>':''}${min>=1260?'<button class="p" onclick="endDay()">Günü bitir</button>':''}<button id="fsBtn" onclick="toggleFS()">${isFS?'🗗 Küçült':'⛶ Tam Ekran'}</button></div>
+app(`<div id="hud">${hud()}</div><div class="row"><b>${esc(S.name)}</b>${!open&&min<1260?'<button class="p" onclick="marketiAc()">Marketi aç</button>':''}${min>=1260?'<button class="p" onclick="endDay()">Günü bitir</button>':''}<button id="fsBtn" onclick="toggleFS()">${isFS?'🗗 Küçült':'⛶ Tam Ekran'}</button><button id="landBtn" onclick="toggleLandscape()">${isLand?'📱 Dikey Mod':'🔄 Yatay Mod'}</button></div>
 ${truck?'<div class="c" style="overflow:hidden;padding:0"><div class="truck">🚚</div>Siparişin yolda</div>':''}
 <div class="row">${boxes?'📦 Kapının önündeki kutular:':'Kutu yok. Bilgisayardan sipariş ver.'}${P.map((p,i)=>S.stock[i]?`<button class="${sel==i?'s':''}" onclick="sel=${i};store()">${p[1]} ${p[0]} ×${S.stock[i]}</button>`:'').join('')}</div>
 ${sel>=0&&S.stock[sel]?'<div class="row">Rafın önüne git ve “Rafı diz” düğmesine bas.</div>':''}
-<div class="counter"><div class="row"><button class="p" onclick="pc()">🖥️ Bilgisayar</button><span style="font-size:34px">⌨️ 🗄️ 📟</span></div><div class="row">${cu&&cu.here?`<span style="font-size:42px">${cu.face}</span><div>${cu.items.map(i=>P[i][1]).join(' ')}<br><b>Toplam ${tl(cu.total)}</b></div><button class="p" onclick="pay()">${cu.card?'💳 Kartla ödeyecek':'💵 Nakit veriyor'}</button>`:cu?'Müşteri alışveriş yapıyor…':open&&min<1260?'Müşteri bekleniyor…':'Market kapalı.'}</div></div>`)}
+<div class="counter"><div class="row"><button class="p" onclick="pc()">🖥️ Bilgisayar</button><button class="p" onclick="stockModal()">📦 Stok</button>${cuQueue.length?`<span style="font-size:13px;opacity:.85">Bekleyen: ${cuQueue.length}</span>`:''}</div><div class="row">${cu&&cu.here?`<span style="font-size:42px">${cu.face}</span><div>${cu.items.map(i=>P[i][1]).join(' ')}<br><b>Toplam ${tl(cu.total)}</b></div><button class="p" onclick="pay()">${cu.card?'💳 Kartla ödeyecek':'💵 Nakit veriyor'}</button>`:cu?'Müşteri alışveriş yapıyor…':open&&min<1260?'Müşteri bekleniyor…':'Market kapalı.'}</div></div>`)}
 function marketiAc(){open=true;store()}
 function put(a,i){const u=S.units[a],s=u.s[i];if(sel<0||!S.stock[sel]||P[sel][3]!=u.t||(s.n&&s.p!=sel))return;
 const k=Math.min(5-s.n,S.stock[sel]);s.p=sel;s.n+=k;S.stock[sel]-=k;store()}
@@ -145,6 +203,16 @@ function runCheat(){
   S.money+=1000000;
   toastMsg='🎉 Gizli kod aktif! Kasana +10.000,00 ₺ eklendi.';
   save();pc();store();$('#m').style.display='block';
+}
+function stockModal(){
+  const shelfCounts=P.map((_,i)=>S.units.reduce((sum,u)=>sum+u.s.reduce((sSum,sl)=>sSum+(sl.p===i?sl.n:0),0),0));
+  const totalBox=S.stock.reduce((a,b)=>a+b,0);
+  const totalShelf=shelfCounts.reduce((a,b)=>a+b,0);
+  const rows=P.map((p,i)=>{
+    const boxN=S.stock[i]||0,shN=shelfCounts[i]||0,tot=boxN+shN;
+    return `<tr><td>${p[1]} <b>${p[0]}</b></td><td>Raf: ${shN}</td><td>Koli: ${boxN}</td><td><b>Toplam: ${tot}</b></td></tr>`;
+  }).join('');
+  modal(`<h3>📦 Market Stok Takibi</h3><p style="margin:4px 0">Raftaki ürün: <b>${totalShelf}</b> · Kolideki ürün: <b>${totalBox}</b> · Genel toplam: <b>${totalShelf+totalBox}</b></p><div style="max-height:340px;overflow:auto"><table>${rows}</table></div><div class="row"><button onclick="shut()">Kapat</button></div>`);
 }
 function pc(){
   if(!off.length)deals();
@@ -209,7 +277,7 @@ function get(f,c){
   save();pc();store();$('#m').style.display='block';
 }
 function order(){S.money-=total();truck=cart;S.cost=S.cost||{};cart={};shut();store();
-setTimeout(()=>{for(const k in truck){const[s,i]=k.split('-');if(truck[k]){S.stock[i]+=truck[k];S.cost[i]=bp(+s,+i)}}truck=null;save();store()},3000)}
+setTimeout(()=>{for(const k in truck){const[s,i]=k.split('-');if(truck[k]){S.stock[i]+=truck[k];S.cost[i]=bp(+s,+i);dayCost+=bp(+s,+i)*truck[k];}}truck=null;save();store()},3000)}
 function autoStock(){
   if(!S.staff)return false;
   for(let p=0;p<P.length;p++){
@@ -231,10 +299,23 @@ function tick(){
   if(!open||min>=1260)return;
   min++;$('#hud')&&($('#hud').innerHTML=hud());
   if(min>=1260){open=false;if($('#hud'))store();return}
-  if(!cu&&--wait<=0){const sl=S.units.flatMap(u=>u.s).filter(s=>s.n>0&&s.p>=0&&S.price[s.p]>0&&S.price[s.p]<=P[s.p][2]*1.8);
-  wait=Math.max(6,30-sl.length)+rnd(10);if(!sl.length)return;const items=[];
-  const plan=new Map();for(let k=1+rnd(4);k--;){const s=sl[rnd(sl.length)],q=plan.get(s)||0;if(s.n>q){plan.set(s,q+1);items.push(s.p)}}
-  cu={items,total:items.reduce((a,i)=>a+S.price[i],0),card:Math.random()<.45,face:['👨','👩','👴','👵','🧔','👱‍♀️'][rnd(6)]};store()}
+  const stockedSlots=S.units.flatMap(u=>u.s).filter(s=>s.n>0&&s.p>=0&&S.price[s.p]>0&&S.price[s.p]<=P[s.p][2]*1.8).length;
+  const totalUnits=S.units.reduce((a,u)=>a+u.s.reduce((b,s)=>b+s.n,0),0);
+  const maxActive=(S.units.length>=4&&stockedSlots>=8&&totalUnits>=18)?2:1;
+  const activeCount=(cu?1:0)+cuQueue.length;
+  if(activeCount<maxActive&&--wait<=0){
+    const sl=S.units.flatMap(u=>u.s).filter(s=>s.n>0&&s.p>=0&&S.price[s.p]>0&&S.price[s.p]<=P[s.p][2]*1.8);
+    const bonus=Math.min(12,Math.floor(S.units.length*1.5)+Math.floor(totalUnits/12));
+    wait=Math.max(6,28-bonus)+rnd(8);
+    if(!sl.length)return;
+    const items=[];
+    const plan=new Map();for(let k=1+rnd(4);k--;){const s=sl[rnd(sl.length)],q=plan.get(s)||0;if(s.n>q){plan.set(s,q+1);items.push(s.p)}}
+    if(!items.length)return;
+    const nc={items,total:items.reduce((a,i)=>a+S.price[i],0),card:Math.random()<.45,face:['👨','👩','👴','👵','🧔','👱‍♀️'][rnd(6)]};
+    if(!cu)cu=nc;else cuQueue.push(nc);
+    store();
+  }
+  if(min%15===0)save();
 }
 function pay(){if(cu.card){modal(`<h3>📟 POS cihazı</h3><p>Ödenecek: <b>${tl(cu.total)}</b></p><input id="pos" readonly placeholder="0" style="width:100%;text-align:right;font-size:28px"><div id="w"></div><div style="display:grid;grid-template-columns:repeat(3,72px);gap:6px;justify-content:center;margin:8px 0">${['1','2','3','4','5','6','7','8','9',',','0','⌫'].map(k=>`<button style="height:52px;font-size:22px" onclick="tus('${k}')">${k}</button>`).join('')}</div><div class="row"><button class="p" onclick="pos()">Onayla</button><button onclick="shut()">İptal</button></div>`)}
 else{const step=[500,1000,2000,5000,10000,20000][rnd(6)];cu.paid=cu.paid||Math.ceil(cu.total/step)*step;given=[];drawer()}}
@@ -243,9 +324,18 @@ function pos(){if(Math.round($('#pos').value.replace(',','.')*100)!=cu.total){$(
 modal(`<div class="c"><div style="font-size:60px">${cu.face}💳➡️📟</div>Kart okunuyor…</div>`);setTimeout(done,1600)}
 function drawer(){const left=cu.paid-cu.total-given.reduce((a,b)=>a+b,0),b=(v,l,c)=>`<button style="${c}" ${v>left?'disabled':''} onclick="given.push(${v});drawer()">${l}</button>`;
 modal(`<h3>Kasa açıldı</h3><p>${cu.face} verdi: <b>${tl(cu.paid)}</b><br>Para üstü: <b>${tl(cu.paid-cu.total)}</b><br>Kalan: <b>${tl(left)}</b></p><div class="row">${[50,20,10,5,1].map((v,i)=>b(v*100,v+' ₺',`background:${['#f3a85c','#8fd19a','#f29a9a','#c9a98a','#9bc4e8'][i]};color:#222`)).join('')}</div><div class="row">${[[100,'1'],[50,'0,50'],[25,'0,25'],[10,'0,10']].map(x=>b(x[0],x[1],'border-radius:50%;width:56px;height:56px;background:#d8d8d8;color:#222')).join('')}</div><div class="row"><button onclick="given=[];drawer()">Baştan say</button>${left?'':'<button class="p" onclick="done()">Para üstünü ver</button>'}</div>`)}
-function done(){if(!cu)return;S.money+=cu.total;cu=null;shut();save();store()}
-function endDay(){const n=$('#night');S.day++;n.textContent=S.day+'. Gün';n.style.opacity=1;
-setTimeout(()=>{min=480;open=false;cu=null;wait=8;deals();save();store();n.style.opacity=0},2200)}
+function done(){if(!cu)return;S.money+=cu.total;dayRev+=cu.total;cu=cuQueue.shift()||null;shut();save();store()}
+function endDay(){
+  const n=$('#night');
+  const profit=dayRev-dayCost;
+  const signStr=profit>0?'+':'';
+  n.innerHTML=`<div style="text-align:center;line-height:1.35">${S.day}. Gün Bitti<br><span style="font-size:28px;color:${profit>=0?'#7ef2a6':'#ff8a8a'}">Günlük Kâr: ${signStr}${tl(profit)}</span></div>`;
+  n.style.opacity=1;
+  setTimeout(()=>{
+    S.day++;min=480;open=false;cu=null;cuQueue=[];wait=8;dayRev=0;dayCost=0;deals();save();store();
+    setTimeout(()=>{n.style.opacity=0;},600);
+  },2200);
+}
 intro();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -453,9 +543,16 @@ modal(`<h3>Rafı diz ve fiyatlandır</h3><div class="row">${list||'Bu rafa uygun
 window.rafAc=shelf;
 function resizeGame(){
   if(!view.isConnected)return;
-  const w=isFS?Math.max(320,innerWidth-16):view.clientWidth;
-  const h=isFS?Math.max(380,innerHeight*0.72|0):Math.max(320,innerHeight*0.6|0);
-  R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
+  const rot=document.body.classList.contains('land-rot')&&innerHeight>innerWidth;
+  const w=rot?Math.max(320,innerHeight-20):(isFS||isLand?Math.max(320,innerWidth-16):Math.max(280,view.clientWidth||innerWidth-20));
+  const h=rot?Math.max(220,Math.floor(innerWidth*0.66)):(isFS||isLand?Math.max(260,Math.floor(innerHeight*0.68)):Math.max(320,Math.floor(innerHeight*0.6)));
+  R.domElement.style.width='';
+  R.domElement.style.height='';
+  R.setSize(w,h,false);
+  cam.aspect=w/h;
+  cam.updateProjectionMatrix();
+  R.domElement.style.width=w+'px';
+  R.domElement.style.height=h+'px';
 }
 window.resizeGame=resizeGame;
 addEventListener('resize',resizeGame);
@@ -467,9 +564,12 @@ const desk=f=>go(me,5.8,5.0,()=>{me.rotation.y=-Math.PI/2;f()});
 pc=function(){cur=-1;$('#m').style.display=='block'?base.pc():desk(base.pc)};
 pay=function(){cur=-1;if(cu&&cu.here)desk(()=>cu&&base.pay())};
 view.style.position='relative';view.append(R.domElement);
-view.insertAdjacentHTML('beforeend','<button class="p" id="rb" style="display:none;position:absolute;left:50%;bottom:52px;transform:translateX(-50%)">Rafı diz</button><div class="row"><button id="cv">Bakış: 1. / 3. şahıs</button><span>Zemine veya rafa dokun, ya da WASD</span></div>');
+view.insertAdjacentHTML('beforeend','<button class="p" id="rb" style="display:none;position:absolute;left:50%;bottom:52px;transform:translateX(-50%)">Rafı diz</button><div class="row"><span>Zemine veya rafa dokun, ya da WASD</span></div>');
 const rb=view.querySelector('#rb');let near=-1;rb.onclick=()=>{me.path=[];me.cb=null;me.rotation.y=Math.PI;shelf(near)};
-view.querySelector('#cv').onclick=()=>first=!first;
+first=false;
+R.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();if(rb)rb.style.display='none';},false);
+R.domElement.addEventListener('webglcontextrestored',()=>{applyTheme();rebuild();resizeGame();},false);
 R.domElement.onclick=e=>{const b=R.domElement.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-b.left)/b.width*2-1,y:1-(e.clientY-b.top)/b.height*2},cam);const h=ray.intersectObjects(hits)[0];
 if(h){const[x,z,rot]=spot(h.object.unit);go(me,x+Math.sin(rot)*1.1,z+Math.cos(rot)*1.1,()=>me.rotation.y=rot+Math.PI);return}
 const q=new T.Vector3();if(ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),q))go(me,Math.max(-7.5,Math.min(7.5,q.x)),Math.max(-7.5,Math.min(7.5,q.z)))};
