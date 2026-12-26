@@ -74,7 +74,7 @@ const P=[
 const WALL_PAL=[['Krem','#f1e6cf','#e6d9bd'],['Beyaz','#f6f6f6','#e5e5e5'],['Mint','#d9eee5','#c3e2d4'],['Mavi','#dceaf7','#c6dcf0'],['Somon','#f7dfd7','#eccbc0']];
 const FLOOR_PAL=[['Bej','#e9e3d6','#cfc6b4'],['Gri','#e2e4e6','#c4c8cc'],['Ahşap','#d4b48f','#ba966d'],['Yeşil','#d7e6dc','#b8d1c1'],['Lacivert','#c9d4e4','#aebcd1']];
 const unit=t=>({t,s:Array.from({length:t=='raf'?16:(t=='manav'?(S.manavRows||2)*4:(S.kasapRows||2)*4)},()=>({p:-1,n:0}))});
-let S={money:165000,day:1,name:'',ch:{g:'',skin:0,hair:0,hc:0,beard:0,glass:0},stock:P.map(()=>0),price:P.map(()=>0),units:[unit('raf'),unit('raf')],area:0,staff:0,decor:0,wall:0,floor:0,manavRows:2,kasapRows:2};
+let S={money:165000,day:1,name:'',ch:{g:'',skin:0,hair:0,hc:0,beard:0,glass:0},stock:P.map(()=>0),price:P.map(()=>0),units:[unit('raf'),unit('raf')],area:0,staff:0,decor:0,wall:0,floor:0,manavRows:2,kasapRows:2,tutDone:0};
 let min=480,open=false,sel=-1,cu=null,cuQueue=[],wait=8,timer=null,truck=null,off=[],cart={},sup=0,given=[],ready=false,staffTick=0,isFS=false,isLand=false,cheatBuf='',toastMsg='',dayRev=0,dayCost=0;
 const app=h=>$('#app').innerHTML=h,modal=h=>{$('#mc').innerHTML=h;$('#m').style.display='block'},shut=()=>$('#m').style.display='none';
 function save(){try{localStorage.setItem('market1',JSON.stringify(S));localStorage.setItem('market1_meta',JSON.stringify({min,open,dayRev,dayCost,wait}))}catch(e){}}
@@ -171,8 +171,20 @@ ${c.glass?`<g fill="none" stroke="#111" stroke-width="2"><circle cx="49" cy="52"
 function look(){const c=S.ch,r=(k,l,o)=>`<div class="row"><b>${l}</b>${o.map((x,i)=>`<button class="${c[k]==i?'s':''}" onclick="S.ch.${k}=${i};look()">${x}</button>`).join('')}</div>`;
 app(`<div class="c">${av(c.g)}${r('skin','Yüz',['Açık','Buğday','Esmer'])}${r('hair','Saç',['Düz','Kısa','Dalgalı'])}${r('hc','Renk',['Siyah','Kahve','Sarı','Gri'])}${c.g=='e'?r('beard','Sakal',['Yok','Kısa','Uzun']):''}${r('glass','Gözlük',['Yok','Var'])}<button class="p" onclick="naming()">Devam</button></div>`)}
 function naming(){app(`<div class="c"><h2>Marketinin adı ne olsun?</h2><input id="n" maxlength="22" placeholder="Örn. Bereket Market"><div class="row"><button class="p" onclick="S.name=$('#n').value.trim()||'Bereket Market';front()">Tabelayı as</button></div></div>`)}
+function showTutorial(){
+  if(S.tutDone)return;
+  S.tutDone=1;
+  save();
+  modal(`<h3>📋 İlk Başlangıç Rehberi</h3>
+  <ol style="text-align:left;line-height:1.7;padding-left:20px;margin:10px 0">
+    <li><b>Bilgisayardan sipariş ver</b> (🖥️ Bilgisayar düğmesine tıkla).</li>
+    <li><b>Daha sonra ürünleri rafa diz ve fiyat belirle</b> (Rafın önüne gidip “Rafı diz” de, sarı etiket düğmesiyle fiyat yaz).</li>
+    <li><b>Daha sonra marketi aç</b> (Üstteki “Marketi aç” düğmesine bas).</li>
+  </ol>
+  <div class="row"><button class="p" onclick="shut()">Anladım, Başla!</button></div>`);
+}
 function front(){app(`<div class="c"><div class="shop"><div class="sign">${esc(S.name)}</div><div class="win">${av(S.ch.g)}</div></div><div id="go" class="row"></div></div>`);
-setTimeout(()=>{if($('#go'))$('#go').innerHTML='<button class="p" onclick="store()">Başla</button>'},2500)}
+setTimeout(()=>{if($('#go'))$('#go').innerHTML='<button class="p" onclick="store();showTutorial()">Başla</button>'},2500)}
 function hud(){return `<div class="hud"><span>🕗 ${S.day}. gün, ${String(min/60|0).padStart(2,0)}:${String(min%60).padStart(2,0)}</span><span>${S.staff?'👷 Personel: '+S.staff+' | ':''}Kasa: ${tl(S.money)}</span></div>`}
 function store(){if(!timer)timer=setInterval(tick,400);const boxes=S.stock.reduce((a,b)=>a+b,0);
 app(`<div id="hud">${hud()}</div>
