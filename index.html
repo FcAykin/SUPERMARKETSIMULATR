@@ -175,11 +175,14 @@ function front(){app(`<div class="c"><div class="shop"><div class="sign">${esc(S
 setTimeout(()=>{if($('#go'))$('#go').innerHTML='<button class="p" onclick="store()">Başla</button>'},2500)}
 function hud(){return `<div class="hud"><span>🕗 ${S.day}. gün, ${String(min/60|0).padStart(2,0)}:${String(min%60).padStart(2,0)}</span><span>${S.staff?'👷 Personel: '+S.staff+' | ':''}Kasa: ${tl(S.money)}</span></div>`}
 function store(){if(!timer)timer=setInterval(tick,400);const boxes=S.stock.reduce((a,b)=>a+b,0);
-app(`<div id="hud">${hud()}</div><div class="row"><b>${esc(S.name)}</b>${!open&&min<1260?'<button class="p" onclick="marketiAc()">Marketi aç</button>':''}${min>=1260?'<button class="p" onclick="endDay()">Günü bitir</button>':''}<button id="fsBtn" onclick="toggleFS()">${isFS?'🗗 Küçült':'⛶ Tam Ekran'}</button><button id="landBtn" onclick="toggleLandscape()">${isLand?'📱 Dikey Mod':'🔄 Yatay Mod'}</button></div>
+app(`<div id="hud">${hud()}</div>
+<div class="row" style="margin-top:6px"><b>${esc(S.name)}</b>${!open&&min<1260?'<button class="p" onclick="marketiAc()">Marketi aç</button>':''}${min>=1260?'<button class="p" onclick="endDay()">Günü bitir</button>':''}</div>
 ${truck?'<div class="c" style="overflow:hidden;padding:0"><div class="truck">🚚</div>Siparişin yolda</div>':''}
+<div class="counter" style="margin-top:6px"><div class="row"><button class="p" onclick="pc()">🖥️ Bilgisayar</button><button class="p" onclick="stockModal()">📦 Stok</button>${cuQueue.length?`<span style="font-size:13px;opacity:.85">Bekleyen: ${cuQueue.length}</span>`:''}</div><div class="row">${cu&&cu.here?`<span style="font-size:42px">${cu.face}</span><div>${cu.items.map(i=>P[i][1]).join(' ')}<br><b>Toplam ${tl(cu.total)}</b></div><button class="p" onclick="pay()">${cu.card?'💳 Kartla ödeyecek':'💵 Nakit veriyor'}</button>`:cu?'Müşteri alışveriş yapıyor…':open&&min<1260?'Müşteri bekleniyor…':'Market kapalı.'}</div></div>
+<div class="row" style="margin-top:10px"><button id="fsBtn" onclick="toggleFS()">${isFS?'🗗 Küçült':'⛶ Tam Ekran'}</button><button id="landBtn" onclick="toggleLandscape()">${isLand?'📱 Dikey Mod':'🔄 Yatay Mod'}</button></div>
+<div class="row" style="font-size:13px;opacity:.9"><span>Zemine veya rafa dokun, ya da WASD</span></div>
 <div class="row">${boxes?'📦 Kapının önündeki kutular:':'Kutu yok. Bilgisayardan sipariş ver.'}${P.map((p,i)=>S.stock[i]?`<button class="${sel==i?'s':''}" onclick="sel=${i};store()">${p[1]} ${p[0]} ×${S.stock[i]}</button>`:'').join('')}</div>
-${sel>=0&&S.stock[sel]?'<div class="row">Rafın önüne git ve “Rafı diz” düğmesine bas.</div>':''}
-<div class="counter"><div class="row"><button class="p" onclick="pc()">🖥️ Bilgisayar</button><button class="p" onclick="stockModal()">📦 Stok</button>${cuQueue.length?`<span style="font-size:13px;opacity:.85">Bekleyen: ${cuQueue.length}</span>`:''}</div><div class="row">${cu&&cu.here?`<span style="font-size:42px">${cu.face}</span><div>${cu.items.map(i=>P[i][1]).join(' ')}<br><b>Toplam ${tl(cu.total)}</b></div><button class="p" onclick="pay()">${cu.card?'💳 Kartla ödeyecek':'💵 Nakit veriyor'}</button>`:cu?'Müşteri alışveriş yapıyor…':open&&min<1260?'Müşteri bekleniyor…':'Market kapalı.'}</div></div>`)}
+${sel>=0&&S.stock[sel]?'<div class="row">Rafın önüne git ve “Rafı diz” düğmesine bas.</div>':''}`)}
 function marketiAc(){open=true;store()}
 function put(a,i){const u=S.units[a],s=u.s[i];if(sel<0||!S.stock[sel]||P[sel][3]!=u.t||(s.n&&s.p!=sel))return;
 const k=Math.min(5-s.n,S.stock[sel]);s.p=sel;s.n+=k;S.stock[sel]-=k;store()}
@@ -369,8 +372,8 @@ function applyTheme(){
 }
 window.applyTheme=applyTheme;
 // camlı giriş
-for(const x of[-8,-4.5,-1.15,1.15,4.5,8])box(sc,.14,2.8,.18,'#4a5a63',x,1.4,8);
-for(const s of[-1,1]){box(sc,6.85,2.5,.05,'#9fd8ef',s*4.57,1.45,8,.25);box(sc,6.85,.3,.2,'#c8232c',s*4.57,.15,8);const d=new T.Group();box(d,1.08,2.5,.06,'#bfe9fa',0,1.3,0,.35);box(d,.06,.6,.12,'#333',-s*.4,1.2,0);d.position.set(s*.57,0,8);d.s=s;sc.add(d);doors.push(d)}
+for(const x of[-8,-4.9,-2.05,2.05,4.9,8])box(sc,.14,2.8,.18,'#4a5a63',x,1.4,8);
+for(const s of[-1,1]){box(sc,5.9,2.5,.05,'#9fd8ef',s*4.95,1.45,8,.25);box(sc,5.9,.3,.2,'#c8232c',s*4.95,.15,8);const d=new T.Group();box(d,1.95,2.5,.06,'#bfe9fa',0,1.3,0,.35);box(d,.06,.6,.12,'#333',-s*.82,1.2,0);d.position.set(s*1.02,0,8);d.s=s;sc.add(d);doors.push(d)}
 box(sc,16,.18,.25,'#4a5a63',0,2.8,8);box(sc,2,.03,1,'#7a2e2e',0,.02,7.2);
 const sign=new T.Mesh(new T.PlaneGeometry(7,1),new T.MeshBasicMaterial());sign.position.set(0,2.8,-7.85);sc.add(sign);
 // süsler
@@ -564,7 +567,7 @@ const desk=f=>go(me,5.8,5.0,()=>{me.rotation.y=-Math.PI/2;f()});
 pc=function(){cur=-1;$('#m').style.display=='block'?base.pc():desk(base.pc)};
 pay=function(){cur=-1;if(cu&&cu.here)desk(()=>cu&&base.pay())};
 view.style.position='relative';view.append(R.domElement);
-view.insertAdjacentHTML('beforeend','<button class="p" id="rb" style="display:none;position:absolute;left:50%;bottom:52px;transform:translateX(-50%)">Rafı diz</button><div class="row"><span>Zemine veya rafa dokun, ya da WASD</span></div>');
+view.insertAdjacentHTML('beforeend','<button class="p" id="rb" style="display:none;position:absolute;left:50%;bottom:16px;transform:translateX(-50%)">Rafı diz</button>');
 const rb=view.querySelector('#rb');let near=-1;rb.onclick=()=>{me.path=[];me.cb=null;me.rotation.y=Math.PI;shelf(near)};
 first=false;
 R.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
@@ -635,7 +638,7 @@ for(let i=0;i<allActors.length;i++){
     }
   }
 }
-const open_=people.some(c=>Math.abs(c.position.x)<1.5&&Math.abs(c.position.z-8)<2);doors.forEach(d=>d.position.x+=(d.s*(open_?1.6:.57)-d.position.x)*.12);
+const open_=people.some(c=>Math.abs(c.position.x)<2.5&&Math.abs(c.position.z-8)<2.2);doors.forEach(d=>d.position.x+=(d.s*(open_?2.9:1.02)-d.position.x)*.12);
 near=S.units.findIndex((u,i)=>{const[x,z,rot]=spot(i),fx=x+Math.sin(rot)*1.1,fz=z+Math.cos(rot)*1.1;return Math.hypot(p.x-fx,p.z-fz)<1.35});rb.style.display=near>=0&&!me.path.length?'block':'none';
 me.visible=!first;if(first){cam.position.set(p.x,1.8,p.z);cam.lookAt(p.x+Math.sin(me.rotation.y),1.65,p.z+Math.cos(me.rotation.y))}else{cam.position.set(p.x*.55,7,p.z+6);cam.lookAt(p.x*.75,.3,p.z-1.5)}R.render(sc,cam)})(0);
 }
